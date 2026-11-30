@@ -239,10 +239,10 @@ public:
 }
     
     std::optional<ReadPageGuard> CheckedReadPage(page_id_t page_id) {
+             frame_id_t frame_id;
      {
         std::lock_guard<std::mutex> lock(latch_);
         
-        frame_id_t frame_id;
          auto it = page_table_.find(page_id);
         if (it != page_table_.end()) {
             frame_id = it->second;
@@ -282,10 +282,12 @@ public:
         replacer_->RecordAccess(frame_id);
         replacer_->SetEvictable(frame_id, false);
      }     
-        return ReadPageGuard(this, &frame);
+    return ReadPageGuard(this, &frames_[frame_id]);
     }
     
     std::optional<WritePageGuard> CheckedWritePage(page_id_t page_id) {
+         FrameHeader* target = nullptr;            
+     {
         std::lock_guard<std::mutex> lock(latch_);
         
         frame_id_t frame_id;
@@ -325,17 +327,13 @@ public:
             
             page_table_[page_id] = frame_id;
         }
-        
-        FrameHeader& frame = frames_[frame_id];
-     
-       if (frame.pin_count_ > 0) {
-        return std::nullopt;
-    }
-        frame.pin_count_++;
+           
+        target = &frames_[frame_id];
+        target->pin_count_++;  
         replacer_->RecordAccess(frame_id);
         replacer_->SetEvictable(frame_id, false);
-        
-        return WritePageGuard(this, &frame);
+     }  
+        return WritePageGuard(this,target);
     }
     
     bool FlushPage(page_id_t page_id) {
