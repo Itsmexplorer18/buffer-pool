@@ -193,9 +193,13 @@ public:
         FrameHeader& frame = frames_[frame_id];
         
         if (frame.page_id_ != INVALID_PAGE_ID) {
-            page_table_.erase(frame.page_id_);
-            FlushFrame(frame_id);
-        }       
+    if (!FlushFrame(frame_id)) {
+        replacer_->RecordAccess(frame_id);
+        replacer_->SetEvictable(frame_id, true);
+        return INVALID_PAGE_ID;
+    }
+    page_table_.erase(frame.page_id_);
+}     
         page_id_t new_page_id = next_page_id_++;
         frame.ResetData();
         frame.page_id_ = new_page_id;
@@ -226,9 +230,9 @@ public:
     // If extended with a transaction manager and WAL, remove
     // this flush — WAL log record handles crash recovery instead.
      //right not delete oage is an public api not being called by any internal code might be used to extend code for another levels 
-    if (frame.is_dirty_) {
-        FlushFrame(frame_id);
-    }
+   if (frame.is_dirty_ && !FlushFrame(frame_id)) {
+    return false;
+}
 
     page_table_.erase(page_id);
     replacer_->Remove(frame_id);
@@ -255,9 +259,13 @@ public:
             FrameHeader& frame = frames_[frame_id];
             
             if (frame.page_id_ != INVALID_PAGE_ID) {
-                page_table_.erase(frame.page_id_);
-                FlushFrame(frame_id);
-            }
+    if (!FlushFrame(frame_id)) {
+        replacer_->RecordAccess(frame_id);
+        replacer_->SetEvictable(frame_id, true);
+        return std::nullopt;
+    }
+    page_table_.erase(frame.page_id_);
+}
             
             // Load page from disk
             frame.ResetData();
@@ -306,10 +314,13 @@ public:
             FrameHeader& frame = frames_[frame_id];
             
             if (frame.page_id_ != INVALID_PAGE_ID) {
-                page_table_.erase(frame.page_id_);
-                FlushFrame(frame_id);
-            }
-            
+    if (!FlushFrame(frame_id)) {
+        replacer_->RecordAccess(frame_id);
+        replacer_->SetEvictable(frame_id, true);
+        return std::nullopt;
+    }
+    page_table_.erase(frame.page_id_);
+}
             frame.ResetData();
             frame.page_id_ = page_id;
             
